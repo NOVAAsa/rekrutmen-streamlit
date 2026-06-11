@@ -87,7 +87,10 @@ if st.session_state.bot.state == State.WAITING_SKILLS:
     semua_skill = set()
 
     for pekerjaan, data in st.session_state.bot.nlp.dataset_pekerjaan.items():
-        semua_skill.update(data["skills"])
+        if isinstance(data, dict):
+            semua_skill.update(data.get("skills", []))
+        elif isinstance(data, list):
+            semua_skill.update(data)
 
     pilihan_skill = sorted(list(semua_skill))
     pilihan_skill.append("Skill Lainnya")
