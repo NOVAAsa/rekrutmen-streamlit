@@ -93,7 +93,9 @@ if st.session_state.bot.state == State.WAITING_SKILLS:
             semua_skill.update(data)
 
     pilihan_skill = sorted(list(semua_skill))
-    pilihan_skill.append("Skill Lainnya")
+
+    if "Skill Lainnya" not in pilihan_skill:
+        pilihan_skill.append("Skill Lainnya")
 
     with st.form("skill_form"):
         st.subheader("1. Input Skill")
@@ -198,13 +200,70 @@ elif st.session_state.bot.state == State.WAITING_FILTERS:
         submit = st.form_submit_button("Cari Rekomendasi Karier")
 
         if submit:
-            hasil = st.session_state.bot.nlp.hitung_rekomendasi_final(
-                rekomendasi_awal=st.session_state.bot.rekomendasi_awal,
-                bidang=st.session_state.bot.bidang_pilihan,
-                perusahaan=perusahaan,
-                daerah=daerah,
-                tipe_kerja=tipe_kerja
-            )
+            hasil = []
+
+            for item in st.session_state.bot.rekomendasi_awal:
+                pekerjaan = item.get("pekerjaan", item.get("nama", "Pekerjaan IT"))
+                skor = item.get("persentase", item.get("skor", 0))
+                skill_cocok = item.get("skill_cocok", item.get("skills_cocok", []))
+                alasan = item.get("alasan", [])
+
+                if not isinstance(skill_cocok, list):
+                    skill_cocok = [str(skill_cocok)]
+
+                if not isinstance(alasan, list):
+                    alasan = [str(alasan)]
+
+                try:
+                    skor = float(skor)
+                except Exception:
+                    skor = 0
+
+                pekerjaan_lower = pekerjaan.lower()
+                bidang_lower = st.session_state.bot.bidang_pilihan.lower()
+
+                if bidang_lower == "web" and any(k in pekerjaan_lower for k in ["web", "frontend", "backend", "fullstack", "full stack"]):
+                    skor += 10
+                    alasan.append("Sesuai dengan minat bidang Web")
+
+                elif bidang_lower == "mobile" and any(k in pekerjaan_lower for k in ["mobile", "android", "ios", "flutter"]):
+                    skor += 10
+                    alasan.append("Sesuai dengan minat bidang Mobile")
+
+                elif bidang_lower == "data & ai" and any(k in pekerjaan_lower for k in ["data", "ai", "machine learning", "analyst"]):
+                    skor += 10
+                    alasan.append("Sesuai dengan minat bidang Data & AI")
+
+                elif bidang_lower == "design" and any(k in pekerjaan_lower for k in ["design", "ui", "ux"]):
+                    skor += 10
+                    alasan.append("Sesuai dengan minat bidang Design")
+
+                elif bidang_lower == "devops & security" and any(k in pekerjaan_lower for k in ["devops", "security", "cyber", "cloud"]):
+                    skor += 10
+                    alasan.append("Sesuai dengan minat bidang DevOps & Security")
+
+                if daerah == "Remote" or tipe_kerja == "Remote":
+                    skor += 5
+                    alasan.append("Mendukung pilihan kerja remote")
+
+                if perusahaan == "Startup / Tech Company":
+                    skor += 5
+                    alasan.append("Cocok untuk lingkungan startup atau perusahaan teknologi")
+                elif perusahaan == "Corporate / Bank":
+                    skor += 5
+                    alasan.append("Cocok untuk perusahaan korporat atau perbankan")
+                elif perusahaan == "Software House":
+                    skor += 5
+                    alasan.append("Cocok untuk lingkungan software house")
+
+                hasil.append({
+                    "pekerjaan": pekerjaan,
+                    "persentase": min(skor, 100),
+                    "skill_cocok": skill_cocok,
+                    "alasan": alasan
+                })
+
+            hasil = sorted(hasil, key=lambda x: x["persentase"], reverse=True)
 
             st.session_state.chat_history.append({
                 "role": "user",
